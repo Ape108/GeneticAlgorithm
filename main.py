@@ -1,50 +1,36 @@
-import math
+import random
+import pprint
 
-
-def decimal_to_binary(num: int):
-    return bin(num)[2:]
-
-def binary_to_decimal(bin: str):
-    # assuming we chop off the base from the string literal
-    return int(bin, 2)
-
-def encode_features(feature_map):
-
-    # Room (7) (technically 9 with room numbers)
-    # Time (6)
-    # Facilitator (10)
-    
-    for category in feature_map:
-        num_bits = math.ceil(math.log2(len(category)))
-        # if the number of features isn't a power of 2
-        # we have to check when we mutate a chromosome
-        # that we haven't created an invalid state.
-
-        for x in category:
-            # Convert the feature x into binary and append it to a list
-            pass
-
-    pass
 class Chromosome:
-    # we can use a couple different representations for features here,
-    # real-valued is probably better but we can also use binary encoding
-    # so that our operations are bit-flips
-    def __init__(self, bin_feat_map):
-        # Here we initialize the features
-        # Randomly?
-        # we are going to initialize the population P(0)
-        # with random chromosomes so I think the randomizer 
-        # can live in the init here
-        pass
+    
+    def __init__(self, times: list, rooms: list, facilitators: list, activities: dict):
 
+        self.activities = {}
+
+        for code, activity in activities.items():
+            self.activities[code] = {
+                "enrollment": activity["enrollment"],
+                "time": random.choice(times),
+                "room": random.choice(rooms),
+                "facilitator": random.choice(facilitators)
+            }
+
+    def __repr__(self):
+        # pretty format output for population display
+        return pprint.pformat(self.activities)
 
 class Population:
-    _population = []
+    def __init__(self, feature_map: dict, activities: dict, size: int):
+        self.population = []
 
-    def __init__(self, size: int):
-        # initializing a new population should
-        # generate a desired number of chromosomes with random features
-        pass
+        for _ in range(size):
+            chrom = Chromosome(
+                times=feature_map["time"],
+                rooms=feature_map["room"],
+                facilitators=feature_map["facilitator"],
+                activities=activities,
+            )
+            self.population.append(chrom)
 
     def _fitness_evaluation(self) -> list[float]:
         # This should be run once to score each 
@@ -86,9 +72,11 @@ class Population:
 
     # helpers
     def display(self):
-        # update this to print the population
-        # in a way that makes sense given the context
-        print(self._population)
+        count = 1
+        for schedule in self.population:
+            print("SCHEDULE", count)
+            print(schedule)
+            count += 1
 
 
 def main():
@@ -135,6 +123,71 @@ def main():
         "facilitator": facilitators,
     }
 
+    activities = {
+        "SLA101A": {
+            "enrollment": 40,
+            "preferred_facilitators": ["Glen", "Lock", "Banks"],
+            "other_facilitators": ["Numen", "Richards", "Shaw", "Singer"],
+        },
+        "SLA101B": {
+            "enrollment": 35,
+            "preferred_facilitators": ["Glen", "Lock", "Banks"],
+            "other_facilitators": ["Numen", "Richards", "Shaw", "Singer"],
+        },
+        "SLA191A": {
+            "enrollment": 45,
+            "preferred_facilitators": ["Glen", "Lock", "Banks"],
+            "other_facilitators": ["Numen", "Richards", "Shaw", "Singer"],
+        },
+        "SLA191B": {
+            "enrollment": 40,
+            "preferred_facilitators": ["Glen", "Lock", "Banks"],
+            "other_facilitators": ["Numen", "Richards", "Shaw", "Singer"],
+        },
+        "SLA201": {
+            "enrollment": 60,
+            "preferred_facilitators": ["Glen", "Banks", "Zeldin", "Lock", "Singer"],
+            "other_facilitators": ["Richards", "Uther", "Shaw"],
+        },
+        "SLA291": {
+            "enrollment": 50,
+            "preferred_facilitators": ["Glen", "Banks", "Zeldin", "Lock", "Singer"],
+            "other_facilitators": ["Richards", "Uther", "Shaw"],
+        },
+        "SLA303": {
+            "enrollment": 25,
+            "preferred_facilitators": ["Glen", "Zeldin"],
+            "other_facilitators": ["Banks"],
+        },
+        "SLA304": {
+            "enrollment": 20,
+            "preferred_facilitators": ["Singer", "Uther"],
+            "other_facilitators": ["Richards"],
+        },
+        "SLA394": {
+            "enrollment": 15,
+            "preferred_facilitators": ["Tyler", "Singer"],
+            "other_facilitators": ["Richards", "Zeldin"],
+        },
+        "SLA449": {
+            "enrollment": 30,
+            "preferred_facilitators": ["Tyler", "Zeldin", "Uther"],
+            "other_facilitators": ["Zeldin", "Shaw"],
+        },
+        "SLA451": {
+            "enrollment": 90,
+            "preferred_facilitators": ["Lock", "Banks", "Zeldin"],
+            "other_facilitators": ["Tyler", "Singer", "Shaw", "Glen"],
+        },
+    }
+
+    population = Population(
+        feature_map=feature_map,
+        activities=activities,
+        size=3 # how many schedules in a population
+    )
+
+    population.display()
 
 
 if __name__ == "__main__":
