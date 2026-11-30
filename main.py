@@ -16,6 +16,9 @@ def encode_features(feature_map):
     
     for category in feature_map:
         num_bits = math.ceil(math.log2(len(category)))
+        # if the number of features isn't a power of 2
+        # we have to check when we mutate a chromosome
+        # that we haven't created an invalid state.
 
         for x in category:
             # Convert the feature x into binary and append it to a list
@@ -90,16 +93,18 @@ class Population:
 
 def main():
 
-    rooms = [
-        ("Beach", "201", 18),
-        ("Beach", "301", 25),
-        ("Frank", "119", 95),
-        ("Loft", "206", 55),
-        ("Loft", "310", 48),
-        ("James", "325", 110),
-        ("Roman", "201", 40),
-        ("Roman", "216", 80),
-        ("Slater", "003", 32),
+    rooms = [ 
+        # we can grab the first word
+        # when we are evaluating same building check
+        ("Beach 201", 18),
+        ("Beach 301", 25),
+        ("Frank 119", 95),
+        ("Loft 206", 55),
+        ("Loft 310", 48),
+        ("James 325", 110),
+        ("Roman 201", 40),
+        ("Roman 216", 80),
+        ("Slater 003", 32),
     ]
 
     times = [
