@@ -1,6 +1,8 @@
 import random
 import pprint
 
+random.seed(42)
+
 class Chromosome:
     
     def __init__(self, times: list, rooms: list, facilitators: list, activities: dict):
