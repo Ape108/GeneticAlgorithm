@@ -1,5 +1,7 @@
 import random
 import pprint
+from collections import Counter
+from itertools import combinations
 
 random.seed(42)
 
@@ -23,6 +25,8 @@ class Chromosome:
 
 class Population:
     def __init__(self, feature_map: dict, activities: dict, size: int):
+        self.activity_rules = activities
+        self.time_index = {time: i for i, time in enumerate(feature_map["time"])}
         self.population = []
 
         for _ in range(size):
@@ -39,7 +43,94 @@ class Population:
         # chromosome in the population,
         # returning a list where score[i] is the 
         # fitness of the i-th chromosome
-        pass
+        return [self._score_schedule(chrom.activities) for chrom in self.population]
+
+    def _score_schedule(self, schedule: dict) -> float:
+        room_slots = Counter()
+        facilitator_slots = Counter()
+        facilitator_load = Counter()
+        for activity in schedule.values():
+            time = activity["time"]
+            room_name, _ = activity["room"]
+            facilitator = activity["facilitator"]
+            room_slots[room_name, time] += 1
+            facilitator_slots[facilitator, time] += 1
+            facilitator_load[facilitator] += 1
+
+        score = 0.0
+        for code, activity in schedule.items():
+            room_name, capacity = activity["room"]
+            enrollment = activity["enrollment"]
+            facilitator = activity["facilitator"]
+            time = activity["time"]
+            rules = self.activity_rules[code]
+
+            if room_slots[room_name, time] > 1:
+                score -= 0.5
+
+            # Check the largest cutoff first because it also exceeds 1.5x.
+            if capacity < enrollment:
+                score -= 0.5
+            elif capacity > 3 * enrollment:
+                score -= 0.4
+            elif capacity > 1.5 * enrollment:
+                score -= 0.2
+            else:
+                score += 0.3
+
+            if facilitator in rules["preferred_facilitators"]:
+                score += 0.5
+            elif facilitator in rules["other_facilitators"]:
+                score += 0.2
+            else:
+                score -= 0.1
+
+            if facilitator_slots[facilitator, time] == 1:
+                score += 0.2
+            else:
+                score -= 0.2
+
+            load = facilitator_load[facilitator]
+            if load > 4:
+                score -= 0.5
+            elif load < 3 and not (facilitator == "Tyler" and load == 1):
+                score -= 0.4
+
+        intro_courses = {"SLA101", "SLA191"}
+        distant_buildings = {"Roman", "Beach"}
+        # each unordered pair receives each applicable timing rule once
+        for (code_a, a), (code_b, b) in combinations(schedule.items(), 2):
+            gap = abs(self.time_index[a["time"]] - self.time_index[b["time"]])
+            # removing the section letter maps SLA101A and SLA101B to SLA101.
+            course_a = code_a.rstrip("AB")
+            course_b = code_b.rstrip("AB")
+            cross_course = {course_a, course_b} == intro_courses
+            same_facilitator = a["facilitator"] == b["facilitator"]
+
+            if course_a == course_b and course_a in intro_courses:
+                if gap > 4:
+                    score += 0.5
+                elif gap == 0:
+                    score -= 0.5
+
+            if cross_course:
+                if gap == 0:
+                    score -= 0.25
+                elif gap == 2:  # One open hour between the activities.
+                    score += 0.25
+
+            if gap == 1 and (cross_course or same_facilitator):
+                consecutive_score = 0.5
+                building_a = a["room"][0].split()[0]
+                building_b = b["room"][0].split()[0]
+                if (building_a in distant_buildings) != (building_b in distant_buildings):
+                    consecutive_score -= 0.4
+                if cross_course:
+                    score += consecutive_score
+                if same_facilitator:
+                    score += consecutive_score
+
+        return round(score, 2)
 
     def _parent_selection(self) -> list[Chromosome]:
         # select which parents to breed
@@ -190,6 +281,7 @@ def main():
     )
 
     population.display()
+    print("Fitness scores:", population._fitness_evaluation())
 
 
 if __name__ == "__main__":
