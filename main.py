@@ -2,14 +2,23 @@ import random
 import pprint
 from collections import Counter
 from itertools import combinations
+import numpy as np
+import math
 
 random.seed(42)
 
+def softmax(x):
+    return np.exp(x)/sum(np.exp(x))
+
 class Chromosome:
-    
+    _count = 1
     def __init__(self, times: list, rooms: list, facilitators: list, activities: dict):
 
+        self.name = f"Schedule {self._count}"
+        Chromosome._count += 1
+
         self.activities = {}
+        self.score = float('inf') # initialize fitness score
 
         for code, activity in activities.items():
             self.activities[code] = {
@@ -22,6 +31,18 @@ class Chromosome:
     def __repr__(self):
         # pretty format output for population display
         return pprint.pformat(self.activities)
+
+    def __lt__(self, other):
+        if not isinstance(other, Chromosome):
+            return NotImplemented
+        
+        return self.score < other.score
+
+    def __eq__(self, other):
+        if not isinstance(other, Chromosome):
+            return False
+
+        return self.score == other.score
 
 class Population:
     def __init__(self, feature_map: dict, activities: dict, size: int):
@@ -38,12 +59,12 @@ class Population:
             )
             self.population.append(chrom)
 
-    def fitness_evaluation(self) -> list[float]:
-        # This should be run once to score each 
-        # chromosome in the population,
-        # returning a list where score[i] is the 
-        # fitness of the i-th chromosome
-        return [self._score_schedule(chrom.activities) for chrom in self.population]
+    def fitness_evaluation(self) -> None:
+        # scores schedules and normalizes population scores
+        scores = [self._score_schedule(chrom.activities) for chrom in self.population]
+        normalized_scores = softmax(scores)
+        for i, s in enumerate(normalized_scores):
+            self.population[i].score = s
 
     def _score_schedule(self, schedule: dict) -> float:
         room_slots = Counter()
@@ -132,9 +153,24 @@ class Population:
 
         return round(score, 2)
 
-    def _parent_selection(self) -> list[Chromosome]:
-        # select which parents to breed
-        pass
+    def natural_selection(self, selection_rate=0.5) -> None:
+
+        # In the current implementation, we just 
+        # use the selection rate to choose the best n_keep
+        # number of chromosomes. For future development
+        # we can make it so the chromosomes are selected with
+        # their probability score, choosing one without replacement
+        # until we have reached n_keep in the surviving population.
+
+        # sort population by scores high to low
+        self.population.sort(reverse=True)
+        # decide how many to keep
+        n_pop = len(self.population)
+        n_keep = math.floor(selection_rate * n_pop)
+        self.population = self.population[:n_keep]
+        print("selection_rate", selection_rate)
+        print("n_pop", n_pop)
+        print("n_keep", n_keep)
 
     def _crossover(self, parents: list[Chromosome]) -> list[Chromosome]:
         # conduct breeding with desired crossover method
@@ -159,20 +195,26 @@ class Population:
         # Maybe use a fixed number of generations from the beginning.
         pass
 
-    def run(self):
+    def run(self, selection_rate):
         # Main runner to initiate evolution process.
-        pass
+        print("\nRunning Fitness Evaluation...")
+        self.fitness_evaluation()
+        self.print_scores()
+        print("\nRunning Natural Selection...")
+        self.natural_selection(selection_rate=selection_rate)
+        self.print_scores()
 
-    # helpers
-    def display(self):
-        count = 1
+    def print_schedule(self):
         for schedule in self.population:
-            print("SCHEDULE", count)
+            print(schedule.name)
             print(schedule)
-            count += 1
 
+    def print_scores(self):
+        print("Fitness Scores:")
+        for c in self.population:
+            print(c.name, round(c.score, 8))
 
-def main():
+def main():# 
 
     rooms = [ 
         # we can grab the first word
@@ -274,15 +316,16 @@ def main():
         },
     }
 
-    population = Population(
+    pop = Population(
         feature_map=feature_map,
         activities=activities,
-        size=3 # how many schedules in a population
+        size=10 # how many schedules in a population
     )
 
-    population.display()
-    print("Fitness scores:", population.fitness_evaluation())
-
+    pop.run(
+        selection_rate=0.5,
+    )
+    
 
 if __name__ == "__main__":
     main()
