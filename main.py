@@ -38,7 +38,7 @@ class Population:
             )
             self.population.append(chrom)
 
-    def _fitness_evaluation(self) -> list[float]:
+    def fitness_evaluation(self) -> list[float]:
         # This should be run once to score each 
         # chromosome in the population,
         # returning a list where score[i] is the 
@@ -281,7 +281,7 @@ def main():
     )
 
     population.display()
-    print("Fitness scores:", population._fitness_evaluation())
+    print("Fitness scores:", population.fitness_evaluation())
 
 
 if __name__ == "__main__":
