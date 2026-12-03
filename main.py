@@ -155,13 +155,6 @@ class Population:
 
     def natural_selection(self, selection_rate=0.5) -> None:
 
-        # In the current implementation, we just 
-        # use the selection rate to choose the best n_keep
-        # number of chromosomes. For future development
-        # we can make it so the chromosomes are selected with
-        # their probability score, choosing one without replacement
-        # until we have reached n_keep in the surviving population.
-
         # sort population by scores high to low
         self.population.sort(reverse=True)
         # decide how many to keep
@@ -172,9 +165,44 @@ class Population:
         print("n_pop", n_pop)
         print("n_keep", n_keep)
 
-    def _crossover(self, parents: list[Chromosome]) -> list[Chromosome]:
-        # conduct breeding with desired crossover method
-        pass
+    def _crossover(self, ma: Chromosome, pa: Chromosome) -> list[Chromosome]:
+        # We will select a gene from each parent
+        # at random with 50% probability and produce the child
+        
+        # we will have to set the arguments
+        # for the child such that in each case
+        # it has two choices to choose from
+        # i.e. one from ma and one from pa. 
+        times = []
+        rooms = []
+        facilitators = []
+        activities = []
+
+        # basically, there's gonna be ma's schedule
+        # and there's also pa's schedule.
+        # so, we are trying to randomly choose this and that
+        # from both of their schedules to create a new schedule.
+        for code, activity in ma.activities.items():
+            # pa should always have the same number of activities
+            enrollment = ma.activities[code]["enrollment"]
+            time = random.choice(ma.activities[code]["time"],
+                                 pa.activities[code]["time"])
+            room = random.choice(ma.activities[code]["room"],
+                                 pa.activities[code]["room"])
+            facilitator = random.choice(ma.activities[code]["facilitator"],
+                                        pa.activities[code]["facilitator"])
+
+            # so, I can grab randomly activity by activity iteratively
+            # but how do I structure this so that I can pass it into the 
+            # child constructor?
+
+
+        child = Chromosome(
+            
+        )
+
+
+
 
     def _mutation(self, children: list[Chromosome], probability: float) -> list[Chromosome]:
         # run as a filter on the generated children 
@@ -214,7 +242,7 @@ class Population:
         for c in self.population:
             print(c.name, round(c.score, 8))
 
-def main():# 
+def main():
 
     rooms = [ 
         # we can grab the first word
