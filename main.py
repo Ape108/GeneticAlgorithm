@@ -168,43 +168,26 @@ class Population:
         print("n_pop", n_pop)
         print("n_keep", n_keep)
 
-    def _crossover(self, ma: Chromosome, pa: Chromosome) -> list[Chromosome]:
+    @staticmethod
+    def _crossover(ma: Chromosome, pa: Chromosome) -> Chromosome:
         # We will select a gene from each parent
         # at random with 50% probability and produce the child
+
+        # Note: We are breeding feature by feature, within the activities, 
+        # this is more aggressive than if we just took the entire activity
+        # from ma or pa.
+
+        child = deepcopy(ma) # new chromosome init is heavy so just copy ma
+        child.name = f"Scehdule{Chromosome._count}"
+        Chromosome._count += 1
+        child.score = float('inf')
         
-        # we will have to set the arguments
-        # for the child such that in each case
-        # it has two choices to choose from
-        # i.e. one from ma and one from pa. 
-        times = []
-        rooms = []
-        facilitators = []
-        activities = []
-
-        # basically, there's gonna be ma's schedule
-        # and there's also pa's schedule.
-        # so, we are trying to randomly choose this and that
-        # from both of their schedules to create a new schedule.
-        for code, activity in ma.activities.items():
-            # pa should always have the same number of activities
-            enrollment = ma.activities[code]["enrollment"]
-            time = random.choice(ma.activities[code]["time"],
-                                 pa.activities[code]["time"])
-            room = random.choice(ma.activities[code]["room"],
-                                 pa.activities[code]["room"])
-            facilitator = random.choice(ma.activities[code]["facilitator"],
-                                        pa.activities[code]["facilitator"])
-
-            # so, I can grab randomly activity by activity iteratively
-            # but how do I structure this so that I can pass it into the 
-            # child constructor?
-
-
-        child = Chromosome(
-            
-        )
-
-
+        for code in child.activities:
+            for key in ("time", "room", "facilitator"):
+                if random.random() < 0.5:
+                    child.activities[code][key] = pa.activities[code][key]
+        
+        return child
 
 
     def _mutation(self, children: list[Chromosome], probability: float = 0.01) -> list[Chromosome]:
@@ -257,6 +240,7 @@ class Population:
         print("\nRunning Fitness Evaluation...")
         self.fitness_evaluation()
         self.print_scores()
+
         print("\nRunning Natural Selection...")
         self.natural_selection(selection_rate=selection_rate)
         self.print_scores()
