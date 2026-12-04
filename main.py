@@ -1,6 +1,7 @@
 import random
 import pprint
 from collections import Counter
+from copy import deepcopy
 from itertools import combinations
 import numpy as np
 import math
@@ -46,6 +47,7 @@ class Chromosome:
 
 class Population:
     def __init__(self, feature_map: dict, activities: dict, size: int):
+        self.feature_map = feature_map
         self.activity_rules = activities
         self.time_index = {time: i for i, time in enumerate(feature_map["time"])}
         self.population = []
@@ -176,10 +178,24 @@ class Population:
         # conduct breeding with desired crossover method
         pass
 
-    def _mutation(self, children: list[Chromosome], probability: float) -> list[Chromosome]:
-        # run as a filter on the generated children 
-        # with a certain probability (should be low, 0.01 - 0.1% chance)
-        pass
+    def _mutation(self, children: list[Chromosome], probability: float = 0.01) -> list[Chromosome]:
+        #return offspring with an independent mutation chance per schedule field
+        if not 0 <= probability <= 1:
+            raise ValueError("Mutation probability must be between 0 and 1.")
+
+        mutated_children = []
+        for child in children:
+            offspring = deepcopy(child)
+            for activity in offspring.activities.values():
+                for field in ("time", "room", "facilitator"):
+                    if random.random() < probability:
+                        activity[field] = random.choice(self.feature_map[field])
+
+            # the next generation gets its own normalized fitness scores.
+            offspring.score = float("inf")
+            mutated_children.append(offspring)
+
+        return mutated_children
 
     def _new_generation_formation(self, children: list[Chromosome]):
         # This should update _population with logic concerning
