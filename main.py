@@ -168,9 +168,27 @@ class Population:
         print("n_pop", n_pop)
         print("n_keep", n_keep)
 
-    def _crossover(self, parents: list[Chromosome]) -> list[Chromosome]:
-        # conduct breeding with desired crossover method
-        pass
+    @staticmethod
+    def _crossover(ma: Chromosome, pa: Chromosome) -> Chromosome:
+        # We will select a gene from each parent
+        # at random with 50% probability and produce the child
+
+        # Note: We are breeding feature by feature, within the activities, 
+        # this is more aggressive than if we just took the entire activity
+        # from ma or pa.
+
+        child = deepcopy(ma) # new chromosome init is heavy so just copy ma
+        child.name = f"Scehdule{Chromosome._count}"
+        Chromosome._count += 1
+        child.score = float('inf')
+        
+        for code in child.activities:
+            for key in ("time", "room", "facilitator"):
+                if random.random() < 0.5:
+                    child.activities[code][key] = pa.activities[code][key]
+        
+        return child
+
 
     def _mutation(self, children: list[Chromosome], probability: float = 0.01) -> list[Chromosome]:
         #return offspring with an independent mutation chance per schedule field
@@ -222,6 +240,7 @@ class Population:
         print("\nRunning Fitness Evaluation...")
         self.fitness_evaluation()
         self.print_scores()
+
         print("\nRunning Natural Selection...")
         self.natural_selection(selection_rate=selection_rate)
         self.print_scores()
@@ -236,7 +255,7 @@ class Population:
         for c in self.population:
             print(c.name, round(c.score, 8))
 
-def main():# 
+def main():
 
     rooms = [ 
         # we can grab the first word
