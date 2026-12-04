@@ -158,13 +158,6 @@ class Population:
 
     def natural_selection(self, selection_rate=0.5) -> None:
 
-        # In the current implementation, we just
-        # use the selection rate to choose the best n_keep
-        # number of chromosomes. For future development
-        # we can make it so the chromosomes are selected with
-        # their probability score, choosing one without replacement
-        # until we have reached n_keep in the surviving population.
-
         # sort population by scores high to low
         self.population.sort(reverse=True)
         # decide how many to keep
