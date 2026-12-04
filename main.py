@@ -61,12 +61,13 @@ class Population:
             )
             self.population.append(chrom)
 
-    def fitness_evaluation(self) -> None:
+    def fitness_evaluation(self) -> float:
         # scores schedules and normalizes population scores
         scores = [self._score_schedule(chrom.activities) for chrom in self.population]
         normalized_scores = softmax(scores)
         for i, s in enumerate(normalized_scores):
             self.population[i].score = s
+        return math.fsum(scores) / len(scores)
 
     def _score_schedule(self, schedule: dict) -> float:
         room_slots = Counter()
@@ -157,7 +158,7 @@ class Population:
 
     def natural_selection(self, selection_rate=0.5) -> None:
 
-        # In the current implementation, we just 
+        # In the current implementation, we just
         # use the selection rate to choose the best n_keep
         # number of chromosomes. For future development
         # we can make it so the chromosomes are selected with
@@ -206,10 +207,22 @@ class Population:
         # for computational reasons.
         pass
 
-    def _termination_check(self):
+    @staticmethod
+    def _termination_check(generation: int, previous_average, current_average: float) -> bool:
         # decide when to stop evolving.
         # Maybe use a fixed number of generations from the beginning.
-        pass
+        """Return True when a generation numbered 100 or later improves by less than 1%."""
+        if generation < 100 or previous_average is None:
+            return False
+
+        # percentage is undefined from zero. Continue only for a positive gain.
+        if previous_average == 0:
+            return current_average <= 0
+
+        gain = current_average - previous_average
+        threshold = 0.01 * abs(previous_average)
+        # treat gain equal to the cutoff as 1%, allow for flt rounding
+        return gain < threshold and not math.isclose(gain, threshold, rel_tol=1e-12)
 
     def run(self, selection_rate):
         # Main runner to initiate evolution process.
