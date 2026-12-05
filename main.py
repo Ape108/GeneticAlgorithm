@@ -186,8 +186,8 @@ class Population:
         # this is more aggressive than if we just took the entire activity
         # from ma or pa.
 
-        child_1 = Chromosome._make_child(ma)
-        child_2 = Chromosome._make_child(pa)
+        child_1 = Population._make_child(ma)
+        child_2 = Population._make_child(pa)
         
         for code in child_1.activities:
             for key in ("time", "room", "facilitator"):
@@ -221,7 +221,21 @@ class Population:
     def _mating(self):
 
         pop_size = len(self.population)
-        for i in range(pop_size):
+        new_population = []
+        i = 0
+        while i < pop_size-1:
+            ma = self.population[i]
+            pa = self.population[i+1]
+            children = Population._crossover(ma, pa)
+            new_population.append(children[0]) # child 1
+            new_population.append(children[1]) # child 2
+            i += 2
+
+        assert len(new_population) == pop_size, "new population doesn't match original size"
+
+        self.population = new_population
+
+
 
     def _new_generation_formation(self, children: list[Chromosome]):
         # This should update _population with logic concerning
