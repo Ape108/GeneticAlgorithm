@@ -281,8 +281,6 @@ class Population:
 
 def main():
 
-    
-
     pop = Population(
         feature_map=FEATURE_MAP,
         activities=ACTIVITIES,
