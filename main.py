@@ -169,7 +169,16 @@ class Population:
         print("n_keep", n_keep)
 
     @staticmethod
-    def _crossover(ma: Chromosome, pa: Chromosome) -> Chromosome:
+    def _make_child(parent: Chromosome) -> Chromosome:
+        child = deepcopy(parent) # new chromosome init is heavy so just copy ma
+        child.name = f"Schedule {Chromosome._count}"
+        Chromosome._count += 1
+        child.score = float('inf')
+        return child
+
+
+    @staticmethod
+    def _crossover(ma: Chromosome, pa: Chromosome) -> tuple[Chromosome, Chromosome]:
         # We will select a gene from each parent
         # at random with 50% probability and produce the child
 
@@ -177,17 +186,17 @@ class Population:
         # this is more aggressive than if we just took the entire activity
         # from ma or pa.
 
-        child = deepcopy(ma) # new chromosome init is heavy so just copy ma
-        child.name = f"Scehdule{Chromosome._count}"
-        Chromosome._count += 1
-        child.score = float('inf')
+        child_1 = Chromosome._make_child(ma)
+        child_2 = Chromosome._make_child(pa)
         
-        for code in child.activities:
+        for code in child_1.activities:
             for key in ("time", "room", "facilitator"):
                 if random.random() < 0.5:
-                    child.activities[code][key] = pa.activities[code][key]
+                    # symmetrically creating two children with the two crossover permutations
+                    child_1.activities[code][key] = pa.activities[code][key]
+                    child_2.activities[code][key] = ma.activities[code][key]
         
-        return child
+        return child_1, child_2
 
 
     def _mutation(self, children: list[Chromosome], probability: float = 0.01) -> list[Chromosome]:
@@ -208,6 +217,11 @@ class Population:
             mutated_children.append(offspring)
 
         return mutated_children
+
+    def _mating(self):
+
+        pop_size = len(self.population)
+        for i in range(pop_size):
 
     def _new_generation_formation(self, children: list[Chromosome]):
         # This should update _population with logic concerning
