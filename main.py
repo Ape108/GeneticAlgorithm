@@ -229,16 +229,10 @@ class Population:
         return child_population
 
     
-    def _new_generation_formation(self):
+    def _new_generation_formation(self) -> float:
 
         parents = self.population
-        children = self._mating() # len(children) == len(pop_size)
-
-        # mutate children
-        children = self._mutation(
-            children=children,
-            probability=0.01,
-        )
+        children = self._mutation(children=self._mating(), probability=0.01)
 
         # there are N parents and N children, we'll make a new pop. of size 2N
         # and keep the best N of them by fitness score. (Elitist truncation)
@@ -247,8 +241,9 @@ class Population:
         self.fitness_evaluation(population=new_population)
         new_population.sort(reverse=True)
 
-        n_keep = len(parents)
-        self.population = new_population[:n_keep]
+        self.population = new_population[:len(parents)]
+
+        return math.fsum(self._score_schedule(c.activities) for c in self.population) / len(self.population)
 
     @staticmethod
     def _termination_check(generation: int, previous_average, current_average: float) -> bool:
@@ -269,9 +264,18 @@ class Population:
 
     def run(self):
         # Main runner to initiate evolution process.
-        print("\nRunning Fitness Evaluation...")
-        self.fitness_evaluation(population=self.population)
-        self.print_scores()
+        gen = 1
+        prev_avg = None
+        current_avg = self.fitness_evaluation(population=self.population)
+        while not Population._termination_check(gen, prev_avg, current_avg):
+            gen += 1
+            prev_avg = current_avg
+            current_avg = self._new_generation_formation()
+
+        best = self.population[0]
+        print(f"Converged at generation {gen} | Avg fitness: {current_avg:.4f}")
+        print(f"Best schedule: {best.name} | Raw score: {self._score_schedule(best.activities)}")
+        print(best)
 
     def print_schedule(self):
         for schedule in self.population:
