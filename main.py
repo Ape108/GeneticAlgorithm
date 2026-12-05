@@ -3,7 +3,9 @@ import random
 import pprint
 from collections import Counter
 from itertools import combinations
-import numpy as np
+from pathlib import Path
+from typing import NamedTuple
+from fitness_chart import print_fitness_chart
 import math
 
 from schedule_data import FEATURE_MAP, ACTIVITIES
@@ -11,7 +13,17 @@ from schedule_data import FEATURE_MAP, ACTIVITIES
 random.seed(42)
 
 def softmax(x):
-    return np.exp(x)/sum(np.exp(x))
+    peak = max(x)
+    weights = [math.exp(score - peak) for score in x]
+    total = math.fsum(weights)
+    return [weight / total for weight in weights]
+
+class GenerationMetrics(NamedTuple):
+    generation: int
+    best: float
+    average: float
+    worst: float
+    improvement: float | None
 
 class Chromosome:
     _count = 1
@@ -68,8 +80,9 @@ class Population:
         # scores schedules and normalizes population scores
         scores = [self._score_schedule(chrom.activities) for chrom in population]
         normalized_scores = softmax(scores)
-        for i, s in enumerate(normalized_scores):
-            population[i].score = s
+        for chrom, raw, probability in zip(population, scores, normalized_scores):
+            chrom.raw_score = raw
+            chrom.score = probability
         return math.fsum(scores) / len(scores)
 
     def _score_schedule(self, schedule: dict) -> float:
@@ -194,13 +207,13 @@ class Population:
 
         for code in child_1.activities:
             if mode == "activity":
-                # One coin flip swaps the complete activity between the two child copies
+                # One coin flip swaps the complete activity between the two child copies.
                 if random.random() < 0.5:
                     child_1.activities[code], child_2.activities[code] = (
                         child_2.activities[code], child_1.activities[code]
                     )
             else:
-                # Flip separately for each field so one activity can combine both parents
+                # Flip separately for each field so one activity can combine both parents.
                 for key in ("time", "room", "facilitator"):
                     if random.random() < 0.5:
                         child_1.activities[code][key] = pa.activities[code][key]
@@ -248,7 +261,7 @@ class Population:
 
         self.population = new_population[:len(parents)]
 
-        return math.fsum(self._score_schedule(c.activities) for c in self.population) / len(self.population)
+        return math.fsum(c.raw_score for c in self.population) / len(self.population)
 
     @staticmethod
     def _termination_check(generation: int, previous_average, current_average: float) -> bool:
@@ -267,20 +280,71 @@ class Population:
         # treat gain equal to the cutoff as 1%, allow for flt rounding
         return gain < threshold and not math.isclose(gain, threshold, rel_tol=1e-12)
 
-    def run(self):
-        # Main runner to initiate evolution process.
-        gen = 1
-        prev_avg = None
-        current_avg = self.fitness_evaluation(population=self.population)
-        while not Population._termination_check(gen, prev_avg, current_avg):
-            gen += 1
-            prev_avg = current_avg
-            current_avg = self._new_generation_formation()
+    def run(self, schedule_count="6", schedule_order="time", group_by="none"):
+        history = []
+        generation = 1
+        previous_average = None
+        average = self.fitness_evaluation(self.population)
 
-        best = self.population[0]
-        print(f"Converged at generation {gen} | Avg fitness: {current_avg:.4f}")
-        print(f"Best schedule: {best.name} | Raw score: {self._score_schedule(best.activities)}")
-        print(best)
+        while True:
+            # Use only the schedules retained in this generation.
+            best = max(self.population, key=lambda child: child.raw_score)
+            worst = min(child.raw_score for child in self.population)
+            improvement = None
+            if previous_average is not None and previous_average != 0:
+                improvement = 100 * (average - previous_average) / abs(previous_average)
+
+            history.append(GenerationMetrics(generation, best.raw_score, average, worst, improvement))
+            print(f"\nGeneration {generation} | {best.name} | Best fitness {best.raw_score:.2f}")
+            print(self._format_schedule(best, schedule_count, schedule_order, group_by))
+
+            if self._termination_check(generation, previous_average, average):
+                break
+            previous_average = average
+            average = self._new_generation_formation()
+            generation += 1
+
+        print("\nGeneration      Best    Average     Worst   Improvement")
+        for row in history:
+            change = "N/A" if row.improvement is None else f"{row.improvement:+.2f}%"
+            print(f"{row.generation:10} {row.best:9.2f} {row.average:10.4f} {row.worst:9.2f} {change:>13}")
+
+        print_fitness_chart(history, self.crossover_mode)
+
+        summary = (f"Converged at generation {generation} | Avg fitness: {average:.4f}\n"
+                   f"Best schedule: {best.name} | Raw score: {best.raw_score:.2f}\n"
+                   + self._format_schedule(best, "all", schedule_order, group_by))
+        output = Path(f"best_schedule_{self.crossover_mode}.txt")
+        output.write_text(summary + "\n", encoding="utf-8")
+        print(f"\n{summary}\nSaved to {output}")
+
+    def _format_schedule(self, schedule, count, order, group_by):
+        rows = []
+        for code, activity in schedule.activities.items():
+            room = activity["room"][0]
+            facilitator = activity["facilitator"]
+            group = ""
+            if group_by == "building":
+                group = room.split()[0]
+            elif group_by == "facilitator":
+                group = facilitator
+            rows.append((group, code, activity["time"], room, facilitator))
+
+        if order == "time":
+            rows.sort(key=lambda row: (row[0], self.time_index[row[2]], row[1]))
+        else:
+            rows.sort(key=lambda row: (row[0], row[1]))
+        if count == "6":
+            rows = rows[:6]
+
+        lines = [f"{'Activity':<10}{'Time':<8}{'Room':<14}Facilitator"]
+        last_group = ""
+        for group, code, time, room, facilitator in rows:
+            if group != last_group:
+                lines.append(f"[{group}]")
+                last_group = group
+            lines.append(f"{code:<10}{time:<8}{room:<14}{facilitator}")
+        return "\n".join(lines)
 
     def print_schedule(self):
         for schedule in self.population:
@@ -292,7 +356,7 @@ class Population:
         for c in self.population:
             print(c.name, round(c.score, 8))
 
-def main(crossover_mode: str = "feature"):
+def main(crossover_mode="feature", schedule_count="6", schedule_order="time", group_by="none"):
 
     pop = Population(
         feature_map=FEATURE_MAP,
@@ -301,11 +365,16 @@ def main(crossover_mode: str = "feature"):
         crossover_mode=crossover_mode,
     )
 
-    pop.run()
+    pop.run(schedule_count, schedule_order, group_by)
     
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evolve activity schedules.")
     parser.add_argument("--crossover", choices=("feature", "activity"), default="feature",
                         help="inherit individual fields or whole activities (default: feature)")
-    main(parser.parse_args().crossover)
+    parser.add_argument("--schedule-count", choices=("6", "all"), default="6")
+    parser.add_argument("--schedule-order", choices=("time", "activity"), default="time")
+    parser.add_argument("--group-by", choices=("none", "building", "facilitator"), default="none")
+    args = parser.parse_args()
+    main(args.crossover, args.schedule_count, args.schedule_order, args.group_by)
+
