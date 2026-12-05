@@ -12,6 +12,8 @@ from schedule_data import FEATURE_MAP, ACTIVITIES
 
 random.seed(42)
 
+MUTATION_RATE = 0.005
+
 def softmax(x):
     peak = max(x)
     weights = [math.exp(score - peak) for score in x]
@@ -250,7 +252,7 @@ class Population:
     def _new_generation_formation(self) -> float:
 
         parents = self.population
-        children = self._mutation(children=self._mating(), probability=0.01)
+        children = self._mutation(children=self._mating(), probability=MUTATION_RATE)
 
         # there are N parents and N children, we'll make a new pop. of size 2N
         # and keep the best N of them by fitness score. (Elitist truncation)
