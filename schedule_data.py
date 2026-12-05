@@ -36,9 +36,9 @@ FACILITATORS = [
 ]
 
 FEATURE_MAP = {
-    "room": rooms,
-    "time": times,
-    "facilitator": facilitators,
+    "room": ROOMS,
+    "time": TIMES,
+    "facilitator": FACILITATORS, 
 }
 
 ACTIVITIES = {
