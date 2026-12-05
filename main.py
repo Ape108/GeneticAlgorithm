@@ -1,3 +1,4 @@
+import argparse
 import random
 import pprint
 from collections import Counter
@@ -47,7 +48,8 @@ class Chromosome:
         return self.score == other.score
 
 class Population:
-    def __init__(self, feature_map: dict, activities: dict, size: int):
+    def __init__(self, feature_map: dict, activities: dict, size: int, crossover_mode: str = "feature"):
+        self.crossover_mode = crossover_mode
         self.feature_map = feature_map
         self.activity_rules = activities
         self.time_index = {time: i for i, time in enumerate(feature_map["time"])}
@@ -183,24 +185,27 @@ class Population:
 
 
     @staticmethod
-    def _crossover(ma: Chromosome, pa: Chromosome) -> tuple[Chromosome, Chromosome]:
-        # We will select a gene from each parent
-        # at random with 50% probability and produce the child
-
-        # Note: We are breeding feature by feature, within the activities, 
-        # this is more aggressive than if we just took the entire activity
-        # from ma or pa.
+    def _crossover(ma: Chromosome, pa: Chromosome, mode: str = "feature") -> tuple[Chromosome, Chromosome]:
+        if mode not in ("feature", "activity"):
+            raise ValueError("Crossover mode must be 'feature' or 'activity'.")
 
         child_1 = Population._make_child(ma)
         child_2 = Population._make_child(pa)
-        
+
         for code in child_1.activities:
-            for key in ("time", "room", "facilitator"):
+            if mode == "activity":
+                # One coin flip swaps the complete activity between the two child copies
                 if random.random() < 0.5:
-                    # symmetrically creating two children with the two crossover permutations
-                    child_1.activities[code][key] = pa.activities[code][key]
-                    child_2.activities[code][key] = ma.activities[code][key]
-        
+                    child_1.activities[code], child_2.activities[code] = (
+                        child_2.activities[code], child_1.activities[code]
+                    )
+            else:
+                # Flip separately for each field so one activity can combine both parents
+                for key in ("time", "room", "facilitator"):
+                    if random.random() < 0.5:
+                        child_1.activities[code][key] = pa.activities[code][key]
+                        child_2.activities[code][key] = ma.activities[code][key]
+
         return child_1, child_2
 
 
@@ -223,7 +228,7 @@ class Population:
         child_population = []
 
         for i in range(0, pop_size - 1, 2):
-            child_1, child_2 = self._crossover(pool[i], pool[i + 1])
+            child_1, child_2 = self._crossover(pool[i], pool[i + 1], self.crossover_mode)
             child_population.extend([child_1, child_2])
 
         return child_population
@@ -287,16 +292,20 @@ class Population:
         for c in self.population:
             print(c.name, round(c.score, 8))
 
-def main():
+def main(crossover_mode: str = "feature"):
 
     pop = Population(
         feature_map=FEATURE_MAP,
         activities=ACTIVITIES,
-        size=250 # how many schedules in a population
+        size=250, # how many schedules in a population
+        crossover_mode=crossover_mode,
     )
 
     pop.run()
     
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Evolve activity schedules.")
+    parser.add_argument("--crossover", choices=("feature", "activity"), default="feature",
+                        help="inherit individual fields or whole activities (default: feature)")
+    main(parser.parse_args().crossover)
