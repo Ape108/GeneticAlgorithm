@@ -1,7 +1,6 @@
 import random
 import pprint
 from collections import Counter
-from copy import deepcopy
 from itertools import combinations
 import numpy as np
 import math
@@ -63,12 +62,12 @@ class Population:
             )
             self.population.append(chrom)
 
-    def fitness_evaluation(self) -> float:
+    def fitness_evaluation(self, population) -> float:
         # scores schedules and normalizes population scores
-        scores = [self._score_schedule(chrom.activities) for chrom in self.population]
+        scores = [self._score_schedule(chrom.activities) for chrom in population]
         normalized_scores = softmax(scores)
         for i, s in enumerate(normalized_scores):
-            self.population[i].score = s
+            population[i].score = s
         return math.fsum(scores) / len(scores)
 
     def _score_schedule(self, schedule: dict) -> float:
@@ -158,25 +157,29 @@ class Population:
 
         return round(score, 2)
 
-    def natural_selection(self, selection_rate=0.5) -> None:
-
-        # sort population by scores high to low
-        self.population.sort(reverse=True)
-        # decide how many to keep
-        n_pop = len(self.population)
-        n_keep = math.floor(selection_rate * n_pop)
-        self.population = self.population[:n_keep]
-        print("selection_rate", selection_rate)
-        print("n_pop", n_pop)
-        print("n_keep", n_keep)
+    # this doesn't work if we use the logic in 
+    # new_generation_formation
+    # def natural_selection(self, selection_rate=0.5) -> None:
+    #     # sort population by scores high to low
+    #     self.population.sort(reverse=True)
+    #     # decide how many to keep
+    #     n_pop = len(self.population)
+    #     n_keep = math.floor(selection_rate * n_pop)
+    #     self.population = self.population[:n_keep]
+    #     print("selection_rate", selection_rate)
+    #     print("n_pop", n_pop)
+    #     print("n_keep", n_keep)
 
     @staticmethod
     def _make_child(parent: Chromosome) -> Chromosome:
-        child = deepcopy(parent) # new chromosome init is heavy so just copy ma
+        child = Chromosome.__new__(Chromosome)
         child.name = f"Schedule {Chromosome._count}"
         Chromosome._count += 1
         child.score = float('inf')
-        return child
+        child.activities = {
+            code: dict(act) for code, act in parent.activities.items()
+        }
+        return child 
 
 
     @staticmethod
@@ -202,45 +205,50 @@ class Population:
 
 
     def _mutation(self, children: list[Chromosome], probability: float = 0.01) -> list[Chromosome]:
-        #return offspring with an independent mutation chance per schedule field
         if not 0 <= probability <= 1:
             raise ValueError("Mutation probability must be between 0 and 1.")
 
-        mutated_children = []
         for child in children:
-            offspring = deepcopy(child)
-            for activity in offspring.activities.values():
+            for activity in child.activities.values():
                 for field in ("time", "room", "facilitator"):
                     if random.random() < probability:
                         activity[field] = random.choice(self.feature_map[field])
+            child.score = float("inf")
 
-            # the next generation gets its own normalized fitness scores.
-            offspring.score = float("inf")
-            mutated_children.append(offspring)
-
-        return mutated_children
+        return children
 
     def _mating(self) -> list[Chromosome]:
-
-        pop_size = len(self.population)
+        pool = random.sample(self.population, len(self.population))
+        pop_size = len(pool)
         child_population = []
-        i = 0
-        while i < pop_size-1:
-            ma = self.population[i]
-            pa = self.population[i+1]
-            children = Population._crossover(ma, pa)
-            child_population.append(children[0]) # child 1
-            child_population.append(children[1]) # child 2
-            i += 2
 
-        assert len(child_population) == pop_size, "new population doesn't match original size"
+        for i in range(0, pop_size - 1, 2):
+            child_1, child_2 = self._crossover(pool[i], pool[i + 1])
+            child_population.extend([child_1, child_2])
 
         return child_population
 
+    
     def _new_generation_formation(self):
 
-        
-        pass
+        parents = self.population
+        children = self._mating() # len(children) == len(pop_size)
+
+        # mutate children
+        children = self._mutation(
+            children=children,
+            probability=0.01,
+        )
+
+        # there are N parents and N children, we'll make a new pop. of size 2N
+        # and keep the best N of them by fitness score. (Elitist truncation)
+
+        new_population = parents + children
+        self.fitness_evaluation(population=new_population)
+        new_population.sort(reverse=True)
+
+        n_keep = len(parents)
+        self.population = new_population[:n_keep]
 
     @staticmethod
     def _termination_check(generation: int, previous_average, current_average: float) -> bool:
@@ -259,14 +267,10 @@ class Population:
         # treat gain equal to the cutoff as 1%, allow for flt rounding
         return gain < threshold and not math.isclose(gain, threshold, rel_tol=1e-12)
 
-    def run(self, selection_rate):
+    def run(self):
         # Main runner to initiate evolution process.
         print("\nRunning Fitness Evaluation...")
-        self.fitness_evaluation()
-        self.print_scores()
-
-        print("\nRunning Natural Selection...")
-        self.natural_selection(selection_rate=selection_rate)
+        self.fitness_evaluation(population=self.population)
         self.print_scores()
 
     def print_schedule(self):
@@ -284,12 +288,10 @@ def main():
     pop = Population(
         feature_map=FEATURE_MAP,
         activities=ACTIVITIES,
-        size=10 # how many schedules in a population
+        size=250 # how many schedules in a population
     )
 
-    pop.run(
-        selection_rate=0.5,
-    )
+    pop.run()
     
 
 if __name__ == "__main__":
