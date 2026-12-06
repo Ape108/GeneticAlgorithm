@@ -1,0 +1,14 @@
+Converged at generation 100 | Avg fitness: 16.5000
+Best schedule: Schedule 15905 | Raw score: 16.50
+Activity  Time    Room          Facilitator
+SLA303    10 AM   Slater 003    Zeldin
+SLA291    11 AM   Loft 206      Zeldin
+SLA394    11 AM   Beach 201     Singer
+SLA101B   12 PM   Loft 310      Glen
+SLA201    12 PM   Roman 216     Singer
+SLA451    12 PM   James 325     Zeldin
+SLA191B   1 PM    Loft 310      Glen
+SLA304    1 PM    Beach 301     Singer
+SLA449    1 PM    Slater 003    Zeldin
+SLA101A   2 PM    Loft 310      Glen
+SLA191A   3 PM    Loft 206      Glen

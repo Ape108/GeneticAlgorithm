@@ -14,6 +14,8 @@ random.seed(42)
 
 MUTATION_RATE = 0.005
 
+OUTPUT_DIR = Path("results")
+
 def softmax(x):
     peak = max(x)
     weights = [math.exp(score - peak) for score in x]
@@ -316,7 +318,7 @@ class Population:
         summary = (f"Converged at generation {generation} | Avg fitness: {average:.4f}\n"
                    f"Best schedule: {best.name} | Raw score: {best.raw_score:.2f}\n"
                    + self._format_schedule(best, "all", schedule_order, group_by))
-        output = Path(f"best_schedule_{self.crossover_mode}.txt")
+        output = Path(OUTPUT_DIR / f"best_schedule_{self.crossover_mode}.txt")
         output.write_text(summary + "\n", encoding="utf-8")
         print(f"\n{summary}\nSaved to {output}")
 
