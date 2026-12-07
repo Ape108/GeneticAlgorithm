@@ -2,7 +2,7 @@
 
 To use whole-activity crossover and list all activities alphabetically:
 
-python3 main.py --crossover activity --schedule-count all --schedule-order activity
+`python main.py --crossover activity --schedule-count all --schedule-order activity`
 
 Use `--group-by building` or `--group-by facilitator` at end to group the schedule. The selected ordering applies inside each group.
 
